@@ -46,11 +46,17 @@ dev-kit/
     ├── _shared/
     │   └── workflow-artifacts.md
     ├── languages/
-    │   └── java/
+    │   ├── java/
+    │   │   ├── core-rules.md
+    │   │   ├── spring-boot.md
+    │   │   ├── clean-architecture.md
+    │   │   └── testing.md
+    │   └── typescript/
     │       ├── core-rules.md
-    │       ├── spring-boot.md
-    │       ├── clean-architecture.md
-    │       └── testing.md
+    │       ├── react-nextjs.md
+    │       ├── vue-nuxt.md
+    │       ├── api-patterns.md
+    │       └── forms.md
     ├── brainstorm/
     │   └── SKILL.md
     ├── plan/

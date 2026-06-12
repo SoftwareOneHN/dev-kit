@@ -131,6 +131,11 @@ Load the appropriate reference when working with a specific language/framework:
 | Java (Spring Boot) | [references/languages/java/spring-boot.md](references/languages/java/spring-boot.md) | Spring controllers, services, repos, config, exceptions |
 | Java (Clean Arch) | [references/languages/java/clean-architecture.md](references/languages/java/clean-architecture.md) | Layer structure, dependency rules, anti-patterns |
 | Java (Testing) | [references/languages/java/testing.md](references/languages/java/testing.md) | JUnit 5, Testcontainers, Mockito, JPA testing |
+| TypeScript (core) | [references/languages/typescript/core-rules.md](references/languages/typescript/core-rules.md) | Any TS/frontend code — bans, type safety, a11y, security |
+| TypeScript (React/Next.js) | [references/languages/typescript/react-nextjs.md](references/languages/typescript/react-nextjs.md) | React components, Zustand, TanStack Query, App Router |
+| TypeScript (Vue/Nuxt) | [references/languages/typescript/vue-nuxt.md](references/languages/typescript/vue-nuxt.md) | Vue 3 Composition API, Pinia, Nuxt patterns |
+| TypeScript (API) | [references/languages/typescript/api-patterns.md](references/languages/typescript/api-patterns.md) | Fetch wrapper, BFF, response validation, optimistic updates |
+| TypeScript (Forms) | [references/languages/typescript/forms.md](references/languages/typescript/forms.md) | React Hook Form, VeeValidate, Zod schemas, Server Actions |
 
 ## Shared References
 
