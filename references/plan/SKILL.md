@@ -1,22 +1,52 @@
 ---
-name: planning
-description: Plan implementations, design architectures, create technical roadmaps with detailed phases. Use for feature planning, system design, solution architecture, implementation strategy, phase documentation.
+name: plan
+description: "Plan implementations, design architectures, create technical roadmaps with detailed phases. Use for feature planning, system design, solution architecture, implementation strategy, phase documentation."
+argument-hint: "[task] OR archive|red-team|validate"
 license: MIT
 ---
 
 # Planning
 
-Create detailed technical implementation plans through research, codebase analysis, solution design, and comprehensive documentation.
+Create detailed technical implementation plans through research, codebase analysis, solution design, and comprehensive
+documentation.
+
+## Default (No Arguments)
+
+If invoked with a task description, proceed with planning workflow. If invoked WITHOUT arguments or with unclear intent,
+use `AskUserQuestion` to present available operations:
+
+| Operation   | Description                           |
+|-------------|---------------------------------------|
+| `(default)` | Create implementation plan for a task |
+| `archive`   | Write journal entry & archive plans   |
+| `red-team`  | Adversarial plan review               |
+| `validate`  | Critical questions interview          |
+
+Present as options via `AskUserQuestion` with header "Planning Operation", question "What would you like to do?".
+
+## Workflow Modes
+
+Default: `--auto` (analyze task complexity and auto-pick mode).
+
+| Flag         | Mode           | Research       | Red Team        | Validation      | Cook Flag    |
+|--------------|----------------|----------------|-----------------|-----------------|--------------|
+| `--auto`     | Auto-detect    | Follows mode   | Follows mode    | Follows mode    | Follows mode |
+| `--fast`     | Fast           | Skip           | Skip            | Skip            | `--auto`     |
+| `--hard`     | Hard           | 2 researchers  | Yes             | Optional        | (none)       |
+| `--parallel` | Parallel       | 2 researchers  | Yes             | Optional        | `--parallel` |
+| `--two`      | Two approaches | 2+ researchers | After selection | After selection | (none)       |
+
+Add `--no-tasks` to skip task hydration in any mode.
+
+Load: `references/workflow-modes.md` for auto-detection logic, per-mode workflows, context reminders.
 
 ## When to Use
 
-Use this skill when:
 - Planning new feature implementations
 - Architecting system designs
 - Evaluating technical approaches
 - Creating implementation roadmaps
 - Breaking down complex requirements
-- Assessing technical trade-offs
 
 ## Core Responsibilities & Rules
 
@@ -24,30 +54,38 @@ Always honoring **YAGNI**, **KISS**, and **DRY** principles.
 **Be honest, be brutal, straight to the point, and be concise.**
 
 ### 1. Research & Analysis
+
 Load: `references/research-phase.md`
-**Skip if:** Provided with researcher reports
+**Skip if:** Fast mode or provided with researcher reports
 
 ### 2. Codebase Understanding
+
 Load: `references/codebase-understanding.md`
 **Skip if:** Provided with scout reports
 
 ### 3. Solution Design
+
 Load: `references/solution-design.md`
 
 ### 4. Plan Creation & Organization
+
 Load: `references/plan-organization.md`
 
 ### 5. Task Breakdown & Output Standards
+
 Load: `references/output-standards.md`
 
 ## Workflow Process
 
-1. **Initial Analysis** → Read codebase docs, understand context
-2. **Research Phase** → Spawn researchers, investigate approaches
-3. **Synthesis** → Analyze reports, identify optimal solution
-4. **Design Phase** → Create architecture, implementation design
-5. **Plan Documentation** → Write comprehensive plan
-6. **Review & Refine** → Ensure completeness, clarity, actionability
+1. **Pre-Creation Check** → Check Plan Context for active/suggested/none
+2. **Mode Detection** → Auto-detect or use explicit flag (see `workflow-modes.md`)
+3. **Research Phase** → Spawn researchers (skip in fast mode)
+4. **Codebase Analysis** → Read docs, scout if needed
+5. **Plan Documentation** → Write comprehensive plan via planner subagent
+6. **Red Team Review** → Use `Skill` tool: `plan:red-team {plan-path}` (hard/parallel/two modes)
+7. **Post-Plan Validation** → Use `Skill` tool: `plan:validate {plan-path}` (hard/parallel/two modes)
+8. **Hydrate Tasks** → Create Claude Tasks from phases (default on, `--no-tasks` to skip)
+9. **Context Reminder** → Output cook command with absolute path (MANDATORY)
 
 ## Output Requirements
 
@@ -55,78 +93,55 @@ Load: `references/output-standards.md`
 - Respond with plan file path and summary
 - Ensure self-contained plans with necessary context
 - Include code snippets/pseudocode when clarifying
-- Provide multiple options with trade-offs when appropriate
-- Fully respect the `./docs/development-rules.md` file.
+- Fully respect the `./docs/development-rules.md` file
 
-## Task Integration (Optional)
+## Task Management
 
-When session has `CLAUDE_CODE_TASK_LIST_ID` set (active plan):
-- Use TaskCreate to create tasks for each phase with clear subjects
-- Set dependencies: Phase N+1 `blockedBy` Phase N
-- Subagents coordinate via shared task list automatically
-- Use TaskUpdate to mark progress (in_progress → completed)
+Plan files = persistent. Tasks = session-scoped. Hydration bridges the gap.
 
-### Important
-DO NOT create plans or reports in USER directory.
-ALWAYS create plans or reports in CURRENT WORKING PROJECT DIRECTORY.
+**Default:** Auto-hydrate tasks after plan files are written. Skip with `--no-tasks`.
+**3-Task Rule:** <3 phases → skip task creation.
 
-**Plan Directory Structure**
-IN CURRENT WORKING PROJECT DIRECTORY:
-```
-plans/
-└── {date}-plan-name/
-    ├── research/
-    │   ├── researcher-XX-report.md
-    │   └── ...
-    ├── reports/
-    │   ├── XX-report.md
-    │   └── ...
-    ├── scout/
-    │   ├── scout-XX-report.md
-    │   └── ...
-    ├── plan.md
-    ├── phase-XX-phase-name-here.md
-    └── ...
-```
+Load: `references/task-management.md` for hydration pattern, TaskCreate patterns, cook handoff protocol.
+
+### Hydration Workflow
+
+1. Write plan.md + phase files (persistent layer)
+2. TaskCreate per phase with `addBlockedBy` chain
+3. TaskCreate for critical/high-risk steps within phases
+4. Metadata: phase, priority, effort, planDir, phaseFile
+5. Cook picks up via TaskList (same session) or re-hydrates (new session)
 
 ## Active Plan State
 
-Prevents version proliferation by tracking current working plan via session state.
+Check `## Plan Context` injected by hooks:
 
-### Active vs Suggested Plans
+- **"Plan: {path}"** → Active plan. Ask "Continue? [Y/n]"
+- **"Suggested: {path}"** → Branch hint only. Ask if activate or create new.
+- **"Plan: none"** → Create new using `Plan dir:` from `## Naming`
 
-Check the `## Plan Context` section injected by hooks:
-- **"Plan: {path}"** = Active plan, explicitly set via `set-active-plan.cjs` - use for reports
-- **"Suggested: {path}"** = Branch-matched, hint only - do NOT auto-use
-- **"Plan: none"** = No active plan
-
-### Rules
-
-1. **If "Plan:" shows a path**: Ask "Continue with existing plan? [Y/n]"
-2. **If "Suggested:" shows a path**: Inform user, ask if they want to activate or create new
-3. **If "Plan: none"**: Create new plan using naming from `## Naming` section
-4. **Update on create**: Run `node .claude/scripts/set-active-plan.cjs {plan-dir}`
-
-### Report Output Location
-
-All agents writing reports MUST:
-1. Check `## Naming` section injected by hooks for the computed naming pattern
-2. Active plans use plan-specific reports path
-3. Suggested plans use default reports path (not plan folder)
+After creating plan: `node .claude/scripts/set-active-plan.cjs {plan-dir}`
+Reports: Active plans → plan-specific path. Suggested → default path.
 
 ### Important
+
 DO NOT create plans or reports in USER directory.
 ALWAYS create plans or reports in CURRENT WORKING PROJECT DIRECTORY.
 
-**Important:** Suggested plans do NOT get plan-specific reports - this prevents pollution of old plan folders.
+## Subcommands
+
+| Subcommand       | Reference                         | Purpose                                         |
+|------------------|-----------------------------------|-------------------------------------------------|
+| `/plan archive`  | `references/archive-workflow.md`  | Archive plans + write journal entries           |
+| `/plan red-team` | `references/red-team-workflow.md` | Adversarial plan review with hostile reviewers  |
+| `/plan validate` | `references/validate-workflow.md` | Validate plan with critical questions interview |
 
 ## Quality Standards
 
-- Be thorough and specific
-- Consider long-term maintainability
+- Thorough and specific, consider long-term maintainability
 - Research thoroughly when uncertain
 - Address security and performance concerns
-- Make plans detailed enough for junior developers
+- Detailed enough for junior developers
 - Validate against existing codebase patterns
 
 **Remember:** Plan quality determines implementation success. Be comprehensive and consider all solution aspects.

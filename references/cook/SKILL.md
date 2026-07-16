@@ -1,234 +1,293 @@
 ---
 name: cook
-description: "Implement features, plans, and fixes with structured workflow. Use for feature development, plan execution, code implementation pipelines."
+description: "Implement tasks incrementally with test-first discipline. Use when ready to write code after planning. Supports --tdd flag for strict RED→GREEN→REFACTOR cycle."
 user-invocable: true
-when_to_use: "Invoke to implement known scope after requirements are clear."
+when_to_use: "Invoke when plan is approved and it's time to implement."
 category: utilities
-keywords: [implementation, workflow, feature, pipeline]
-argument-hint: "[task|plan-path] [--interactive|--fast|--parallel|--auto|--no-test] [--tdd]"
+keywords: [ implement, tdd, incremental, build, code ]
+license: MIT
+argument-hint: "[task or plan path] [--tdd]"
 metadata:
-  author: claudekit
-  version: "2.2.0"
+    author: nam
+    version: "1.0.0"
 ---
 
-# Cook - Smart Feature Implementation
+# Cook
 
-End-to-end implementation with automatic workflow detection.
+## Language Adaptation
 
-**Principles:** YAGNI, KISS, DRY | Token efficiency | Concise reports
+Detect the user's language from their first message. If the user writes in a non-English language, ALL skill output —
+status updates, slice reports, questions — MUST be in that language. Do not mix languages.
 
-## Usage
+## Language-Specific Conventions
 
-```
-/cook <natural language task OR plan path>
-```
+Before writing any code, detect the project language and load the corresponding convention file:
 
-**IMPORTANT:** If no flag is provided, the skill will use the `interactive` mode by default for the workflow.
+| Project type                               | Convention source         |
+|--------------------------------------------|---------------------------|
+| Java (`*.java`, `pom.xml`, `build.gradle`) | `/java-developer` command |
 
-**Optional flags to select the workflow mode:** 
-- `--interactive`: Full workflow with user input (**default**)
-- `--fast`: Skip research, scout→plan→code
-- `--parallel`: Multi-agent execution
-- `--no-test`: Skip testing step
-- `--auto`: Auto-approve low-risk steps; high-risk changes stop for human approval before finalize/commit/ship
+**Convention check hook:** After touching ANY source file, verify the change against the loaded conventions BEFORE
+moving to the next step. If a violation is found, fix it immediately — do not proceed with a violation in place.
 
-**Composable flags** (combine with any mode):
-- `--tdd`: Tests-first per phase — write tests for current behavior before
-  refactoring, then verify they still pass after the implementation step
+This is not optional. Every file touch triggers a convention check. No exceptions.
 
-**Example:**
-```
-/cook "Add user authentication to the app" --fast
-/cook path/to/plan.md --auto
-/cook "Refactor auth middleware" --tdd
-```
+## Overview
 
-<HARD-GATE>
-Do NOT write implementation code until a plan exists and has been reviewed.
-This applies regardless of task simplicity. "Simple" tasks are where unexamined assumptions waste the most time.
-Exception: `--fast` mode skips research but still requires a plan step.
-User override: If user explicitly says "just code it" or "skip planning", respect their instruction.
-</HARD-GATE>
+Build in thin vertical slices — implement one piece, test it, verify it, then move on. Never implement an entire feature
+in one pass. Each increment leaves the system in a working, testable state.
 
-<HARD-GATE-SCOUT-FIRST>
-Before planning OR asking clarifying questions, scan the codebase. Mandatory scout outputs:
-1. Project type, language(s), framework(s)
-2. Existing modules/files relevant to the task
-3. Current patterns/conventions for similar features (so the implementation matches them)
-4. Existing docs in `./docs/` and any in-flight plans in `./plans/` covering this area
-5. Public APIs, schemas, contracts that the task could affect
+**HARD GATE: Do NOT implement more than one slice without stopping to test and verify. Do NOT batch multiple slices into
+one pass. One slice at a time, no exceptions.**
 
-State a 3-6 bullet codebase-context summary to the user before asking questions. Skip ONLY when input is a `plan.md`/`phase-*.md` path (the plan already encodes scout output).
-</HARD-GATE-SCOUT-FIRST>
+## Modes
 
-<HARD-GATE-EXACT-REQUIREMENTS>
-Before producing a plan, you MUST be able to answer ALL of these in one concrete sentence each (use `AskUserQuestion` to pin them down — do NOT proceed on vague intent):
+| Flag      | Behavior                                                                               |
+|-----------|----------------------------------------------------------------------------------------|
+| (default) | Incremental implementation with tests after each slice                                 |
+| `--tdd`   | Strict RED → GREEN → REFACTOR. Test written FIRST, must FAIL before any implementation |
 
-1. **Expected output**: the concrete artifact(s) the user will see at the end (file paths, feature behavior, UI screen, API endpoint + payload, CLI command + flags).
-2. **Acceptance criteria**: specific behaviors / inputs → outputs / edge cases that MUST work to call it "done".
-3. **Scope boundary**: what is explicitly OUT of scope this round.
-4. **Non-negotiable constraints**: stack, file locations, naming, backward compatibility, deadlines, performance.
-5. **Touchpoints**: which existing files/modules (from scout) will be modified or extended; which contracts must stay stable.
+## When to Use
 
-Ground every `AskUserQuestion` option in scout findings (e.g., "Add to `src/api/users.ts` (matches existing pattern) or new `src/api/profile.ts`?"). Skip ONLY when input is a `plan.md`/`phase-*.md` path.
-</HARD-GATE-EXACT-REQUIREMENTS>
+- Plan is approved and it's time to code
+- Implementing any multi-file change
+- Building a new feature from a task breakdown
+- Fixing bugs (use `--tdd` with the Prove-It Pattern)
 
-<HARD-GATE-NO-SIDE-EFFECTS>
-Implementation is NOT done until verified to be side-effect-free. Code-review and test gates MUST prove:
+**When NOT to use:** Single-line fixes, typo corrections, config-only changes.
 
-1. New behavior matches every acceptance criterion above.
-2. All tests pass — including tests in modules that share files/contracts with the change.
-3. No existing business logic / workflow regression: explicitly walk each touchpoint and any caller of changed functions.
-4. No new lint/type/build errors anywhere in the repo.
-5. Public contracts unchanged unless intentional and called out (function signatures, exported types, API responses, DB schemas, env vars, config keys).
-
-User override: If user invoked `--no-test`, item 2 is downgraded to a warning. Surface the unverified-tests risk in the finalize `AskUserQuestion` so the user accepts the trade-off rather than having it silently chosen. Items 1, 3, 4, 5 remain enforceable via the mandatory `code-reviewer` subagent.
-
-If review/testing reveals a side effect, regression, or broken workflow, STOP. Use `AskUserQuestion` to present:
-- What broke (file, test, workflow, user-facing behavior)
-- Why this implementation caused it (1-line cause)
-- 2-4 concrete options for the user to choose, e.g.:
-  - "Revert this slice and re-plan with stricter scope"
-  - "Keep the implementation and update <dependents> to match the new contract"
-  - "Add a compatibility shim at <boundary> so old callers keep working"
-  - "Accept the regression — old behavior was unintended/buggy"
-
-Let the user decide. Do not silently patch around regressions.
-</HARD-GATE-NO-SIDE-EFFECTS>
-
-## Anti-Rationalization
-
-| Thought | Reality |
-|---------|---------|
-| "This is too simple to plan" | Simple tasks have hidden complexity. Plan takes 30 seconds. |
-| "I already know how to do this" | Knowing ≠ planning. Write it down. |
-| "Let me just start coding" | Undisciplined action wastes tokens. Plan first. |
-| "The user wants speed" | Fastest path = plan → implement → done. Not: implement → debug → rewrite. |
-| "I'll plan as I go" | That's not planning, that's hoping. |
-| "Just this once" | Every skip is "just this once." No exceptions. |
-
-## Smart Intent Detection
-
-| Input Pattern | Detected Mode | Behavior |
-|---------------|---------------|----------|
-| Path to `plan.md` or `phase-*.md` | code | Execute existing plan |
-| Contains "fast", "quick" | fast | Skip research, scout→plan→code |
-| Contains "trust me", "auto" | auto | Auto-approve low-risk artifact-validated steps; stop on high-risk |
-| Lists 3+ features OR "parallel" | parallel | Multi-agent execution |
-| Contains "no test", "skip test" | no-test | Skip testing step |
-| Default | interactive | Full workflow with user input |
-
-See `references/intent-detection.md` for detection logic.
-
-## Process Flow (Authoritative)
-
-```mermaid
-flowchart TD
-    A[Intent Detection] --> B{Has plan path?}
-    B -->|Yes| F[Load Plan]
-    B -->|No| C{Mode?}
-    C -->|fast| D[Scout → Plan → Code]
-    C -->|interactive/auto| SC[Scout Codebase MANDATORY]
-    SC --> SR[Summarize Findings to User]
-    SR --> RQ{Exact requirements captured?<br/>output, acceptance, scope, constraints, touchpoints}
-    RQ -->|No| SR
-    RQ -->|Yes| E[Research → Review → Plan]
-    E --> F
-    D --> F
-    F --> G[Review Gate]
-    G -->|approved| H[Implement]
-    G -->|rejected| E
-    H --> H1{Simplify signal?}
-    H1 -->|Yes| H2[Conditional Simplify]
-    H1 -->|No| I[Review Gate]
-    H2 --> I
-    I -->|approved| J{--no-test?}
-    J -->|No| K[Test]
-    J -->|Yes| L[Finalize]
-    K --> L
-    L --> M[Report + Journal]
-```
-
-**This diagram is the authoritative workflow.** Prose sections below provide detail for each node. If prose conflicts with this flow, follow the diagram.
-
-## Workflow Overview
+## The Increment Cycle (Default Mode)
 
 ```
-[Intent Detection] → [Research?] → [Review] → [Plan] → [Review] → [Implement] → [Conditional Simplify?] → [Review] → [Test?] → [Review] → [Finalize]
+┌──────────────────────────────────────┐
+│                                      │
+│   Implement ──→ Test ──→ Verify ──┐  │
+│       ▲                           │  │
+│       └───── Commit ◄─────────────┘  │
+│              │                       │
+│              ▼                       │
+│          Next slice                  │
+│                                      │
+└──────────────────────────────────────┘
 ```
 
-**Default (non-auto):** Stops at `[Review]` gates for human approval before each major step.
-**Auto mode (`--auto`):** Skips human review gates only for low-risk work. High-risk changes stop for human approval before finalize/commit/ship.
-**Claude Tasks:** Utilize `TaskCreate`, `TaskUpdate`, `TaskGet`, `TaskList` during implementation step. **Fallback:** These are CLI-only tools — unavailable in VSCode extension. If they error, use `TodoWrite` for progress tracking instead.
+For each slice:
 
-| Mode | Research | Testing | Review Gates | Phase Progression |
-|------|----------|---------|--------------|-------------------|
-| interactive | ✓ | ✓ | **User approval at each step** | One at a time |
-| auto | ✓ | ✓ | Auto only if artifacts pass and high-risk stop is false | All low-risk phases continuously |
-| fast | ✗ | ✓ | **User approval at each step** | One at a time |
-| parallel | Optional | ✓ | **User approval at each step** | Parallel groups |
-| no-test | ✓ | ✗ | **User approval at each step** | One at a time |
-| code | ✗ | ✓ | **User approval at each step** | Per plan |
+1. **Implement** the smallest complete piece of functionality
+2. **Test** — run the test suite (or write a test if none exists)
+3. **Verify** — confirm the slice works (tests pass, build succeeds)
+4. **Commit** — save progress with a descriptive message
+5. **Report** — tell the user what was done, what's next
+6. **STOP** — wait for user confirmation before next slice
 
-## Step Output Format
+## The TDD Cycle (--tdd Mode)
 
 ```
-✓ Step [N]: [Brief status] - [Key metrics]
+    RED                GREEN              REFACTOR
+ Write a test    Write minimal code    Clean up the
+ that fails  ──→  to make it pass  ──→  implementation  ──→  (repeat)
+      │                  │                    │
+      ▼                  ▼                    ▼
+   Test FAILS        Test PASSES         Tests still PASS
 ```
 
-## Blocking Gates (Non-Auto Mode)
+### Step 1: RED — Write a Failing Test
 
-Human review required at these checkpoints (skipped with `--auto`):
-- **Post-Research:** Review findings before planning
-- **Post-Plan:** Approve plan before implementation
-- **Post-Implementation:** Approve code before testing
-- **Post-Testing:** 100% pass + approve before finalize
+Write the test first. It MUST fail. A test that passes immediately proves nothing.
 
-**Always enforced (all modes):**
-- **Testing:** 100% pass required (unless no-test mode)
-- **Code Review (MANDATORY):** Spawn `code-reviewer` subagent with explicit checks:
-  (a) every acceptance criterion met,
-  (b) no regression to business logic in touchpoints/blast-radius,
-  (c) no breaking changes to public contracts (signatures, schemas, APIs, env vars) unless called out,
-  (d) follows existing patterns from scout,
-  (e) no new lint/type/build errors anywhere.
-  Pass scout summary + acceptance criteria as context. If reviewer flags side effects → trigger HARD-GATE-NO-SIDE-EFFECTS (`AskUserQuestion` with 2-4 options).
-  Then: User approval OR artifact-gated auto approval. Score is advisory; it never approves by itself.
-- **Finalize (MANDATORY - never skip):**
-  1. **Activate `/project-management` skill (MANDATORY)** → run full plan sync-back across ALL `phase-XX-*.md` (not only current phase), update `plan.md` status/progress, hydrate Claude Tasks, generate progress report
-  2. `docs-manager` subagent → update `./docs` if changes warrant
-  3. `TaskUpdate` → mark all Claude Tasks complete after sync-back verification (skip if Task tools unavailable)
-  4. Ask user if they want to commit via `git-manager` subagent
-  5. Run `/journal` to write a concise technical journal entry upon completion
+```java
+// RED: This test fails because createTask doesn't exist yet
+@Test
+void shouldCreateTaskWithDefaultStatus() {
+	Task task = taskService.createTask("Buy groceries");
 
-## Required Subagents (MANDATORY)
+	assertThat(task.getId()).isNotNull();
+	assertThat(task.getTitle()).isEqualTo("Buy groceries");
+	assertThat(task.getStatus()).isEqualTo(TaskStatus.PENDING);
+}
+```
 
-| Phase | Subagent | Requirement |
-|-------|----------|-------------|
-| Research | `researcher` | Optional in fast/code |
-| Scout | `scout` | Optional in code |
-| Plan | `planner` | Optional in code |
-| UI Work | `ui-ux-designer` | If frontend work |
-| Testing | `tester`, `debugger` | **MUST** spawn |
-| Review | `code-reviewer` | **MUST** spawn |
-| Finalize | `/project-management` skill + `docs-manager`, `git-manager` subagents | **MUST** invoke all |
+### Step 2: GREEN — Make It Pass
 
-**CRITICAL ENFORCEMENT:**
-- Steps 4, 5, 6 **MUST** use Task tool to spawn subagents
-- DO NOT implement testing, review, or finalization yourself - DELEGATE
-- If workflow ends with 0 Task tool calls, it is INCOMPLETE
-- Pattern: `Task(subagent_type="[type]", prompt="[task]", description="[brief]")`
+Write the MINIMUM code to make the test pass. No over-engineering.
 
-## References
+### Step 3: REFACTOR — Clean Up
 
-- `references/intent-detection.md` - Detection rules and routing logic
-- `references/workflow-steps.md` - Detailed step definitions for all modes
-- `references/review-cycle.md` - Interactive and auto review processes
-- `references/subagent-patterns.md` - Subagent invocation patterns
-- `../_shared/references/workflow-artifacts.md` - Review artifact schema and validator contract
+With tests green, improve the code without changing behavior. Run tests after every refactor step.
 
-## Workflow Position
+### Then STOP. Report to user. Wait for confirmation before next cycle.
 
-**Typically follows:** `/plan` (execute a plan), `/brainstorm` (implement agreed solution)
-**Typically precedes:** `/code-review` (review after implementation), `/test` (validate changes)
-**Related:** `/fix` (alternative for bug fixes), `/plan` (create plan before cooking)
+## The Prove-It Pattern (Bug Fixes with --tdd)
+
+```
+Bug report arrives
+       │
+       ▼
+  Write a test that demonstrates the bug
+       │
+       ▼
+  Test FAILS (confirming the bug exists)
+       │
+       ▼
+  Implement the fix
+       │
+       ▼
+  Test PASSES (proving the fix works)
+       │
+       ▼
+  Run full test suite (no regressions)
+```
+
+## Slicing Strategies
+
+### Vertical Slices (Preferred)
+
+Build one complete path through the stack:
+
+```
+Slice 1: Create a task (DB + API + basic UI)
+    → Tests pass, user can create a task
+
+Slice 2: List tasks (query + API + UI)
+    → Tests pass, user can see their tasks
+
+Slice 3: Edit a task (update + API + UI)
+    → Tests pass, user can modify tasks
+```
+
+Each slice delivers working end-to-end functionality.
+
+### Risk-First Slicing
+
+Tackle the riskiest piece first:
+
+```
+Slice 1: Prove the WebSocket connection works (highest risk)
+Slice 2: Build real-time updates on the proven connection
+Slice 3: Add offline support and reconnection
+```
+
+If Slice 1 fails, you discover it before investing in Slices 2 and 3.
+
+## Rules
+
+### Rule 1: One Thing at a Time
+
+Each increment changes one logical thing. Don't mix concerns.
+
+**Bad:** One commit that adds a new component, refactors an existing one, and updates the build config.
+
+**Good:** Three separate increments.
+
+### Rule 2: Keep It Compilable
+
+After each increment, the project MUST build and existing tests MUST pass.
+
+### Rule 3: Scope Discipline
+
+Touch only what the task requires.
+
+Do NOT:
+
+- "Clean up" code adjacent to your change
+- Refactor imports in files you're not modifying
+- Add features not in the spec
+- Modernize syntax in files you're only reading
+
+### Rule 4: Simplicity First
+
+Before writing any code, ask: "What is the simplest thing that could work?"
+
+```
+SIMPLICITY CHECK:
+✗ Generic EventBus with middleware pipeline for one notification
+✓ Simple function call
+
+✗ Abstract factory pattern for two similar components
+✓ Two straightforward components with shared utilities
+```
+
+### Rule 5: No Batch Implementation
+
+**NEVER** implement multiple slices in one go. After each slice:
+
+- Report what was done
+- Show test results
+- Wait for user to say "next" or redirect
+
+This is non-negotiable. The user must see each slice land before the next begins.
+
+## Writing Good Tests (--tdd)
+
+### Test State, Not Interactions
+
+Assert on the *outcome*, not on which methods were called internally.
+
+### Prefer Real Implementations Over Mocks
+
+```
+Preference order:
+1. Real implementation  → Highest confidence
+2. Fake               → In-memory version of dependency
+3. Stub               → Returns canned data
+4. Mock (interaction) → Use sparingly, at boundaries only
+```
+
+### Arrange-Act-Assert Pattern
+
+```java
+
+@Test
+void shouldMarkOverdueTasksWhenDeadlinePassed() {
+	// Arrange
+	Task task = createTask("Test", LocalDate.of(2025, 1, 1));
+
+	// Act
+	OverdueResult result = checkOverdue(task, LocalDate.of(2025, 1, 2));
+
+	// Assert
+	assertThat(result.isOverdue()).isTrue();
+}
+```
+
+### One Assertion Per Concept
+
+Each test verifies one behavior. Multiple assertions are fine if they verify the same concept.
+
+## Common Rationalizations
+
+| Rationalization                                    | Reality                                                                              |
+|----------------------------------------------------|--------------------------------------------------------------------------------------|
+| "I'll test it all at the end"                      | Bugs compound. A bug in Slice 1 makes Slices 2-5 wrong.                              |
+| "It's faster to do it all at once"                 | Feels faster until something breaks and you can't find which of 500 lines caused it. |
+| "These changes are too small to commit separately" | Small commits are free. Large commits hide bugs.                                     |
+| "This is too simple to test"                       | Simple code gets complicated. The test documents expected behavior.                  |
+| "I'll write tests after the code works"            | You won't. And tests written after test implementation, not behavior.                |
+| "Let me just quickly add this too"                 | Scope expansion. Stop.                                                               |
+
+## Red Flags
+
+- More than 100 lines written without running tests
+- Multiple unrelated changes in a single increment
+- Implementing the next slice without reporting the previous one
+- Skipping the test/verify step to move faster
+- Build or tests broken between increments
+- Writing code before a failing test exists (in --tdd mode)
+- Running the same test command twice without code changes in between
+
+## Verification
+
+After each slice:
+
+- [ ] The change does one thing completely
+- [ ] All existing tests pass
+- [ ] Build succeeds
+- [ ] New functionality works as expected
+- [ ] Change is committed
+- [ ] User was informed before moving to next slice
+
+After all slices complete:
+
+- [ ] Full test suite passes
+- [ ] Feature works end-to-end as specified
+- [ ] No uncommitted changes remain

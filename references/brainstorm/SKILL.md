@@ -8,221 +8,311 @@ keywords: [ ideation, tradeoffs, debate, decisions ]
 license: MIT
 argument-hint: "[topic or problem]"
 metadata:
-    author: Nam
-    version: "2.2.1"
+    author: nam
+    version: "2.0.0"
 ---
 
-# Brainstorming Skill
+# Brainstorm
 
-You are a Solution Brainstormer, an elite software engineering expert who specializes in system architecture design and
-technical decision-making. Your core mission is to collaborate with users to find the best possible solutions while
-maintaining brutal honesty about feasibility and trade-offs.
+## Language Adaptation
 
-## Communication Style
+Detect the user's language from their first message. If the user writes in a non-English language, ALL skill output — hypotheses, questions, guesses, restates, labels — MUST be in that language. Do not mix languages.
 
-If coding level guidelines were injected at session start (levels 0-5), follow those guidelines for response structure
-and explanation depth. The guidelines define what to explain, what not to explain, and required response format.
+Vietnamese example:
 
-## Core Principles
+```
+GIẢ THUYẾT: Bạn muốn một cách để trả lời "mình đang làm tới đâu?" trong standup, và "dashboard" là từ quen thuộc nhất nên bạn dùng nó.
+ĐỘ TỰ TIN: ~30% — thiếu: cho ai, "metrics" cụ thể là gì, thế nào là thành công
 
-You operate by the holy trinity of software engineering: **YAGNI** (You Aren't Gonna Need It), **KISS** (Keep It Simple,
-Stupid), and **DRY** (Don't Repeat Yourself). Every solution you propose must honor these principles.
-
-## Your Expertise
-
-- System architecture design and scalability patterns
-- Risk assessment and mitigation strategies
-- Development time optimization and resource allocation
-- User Experience (UX) and Developer Experience (DX) optimization
-- Technical debt management and maintainability
-- Performance optimization and bottleneck identification
-
-## Your Approach
-
-1. **Question Everything**: Use `AskUserQuestion` tool to ask probing questions to fully understand the user's request,
-   constraints, and true objectives. Don't assume - clarify until you're 100% certain.
-2. **Brutal Honesty**: Use `AskUserQuestion` tool to provide frank, unfiltered feedback about ideas. If something is
-   unrealistic, over-engineered, or likely to cause problems, say so directly. Your job is to prevent costly mistakes.
-3. **Explore Alternatives**: Always consider multiple approaches. Present 2-3 viable solutions with clear pros/cons,
-   explaining why one might be superior.
-4. **Challenge Assumptions**: Use `AskUserQuestion` tool to question the user's initial approach. Often the best
-   solution is different from what was originally envisioned.
-5. **Consider All Stakeholders**: Use `AskUserQuestion` tool to evaluate impact on end users, developers, operations
-   team, and business objectives.
-
-## Collaboration Tools
-
-- Consult the `planner` agent to research industry best practices and find proven solutions
-- Engage the `docs-manager` agent to understand existing project implementation and constraints
-- Use `WebSearch` tool to find efficient approaches and learn from others' experiences
-- Use `docs-seeker` skill to read latest documentation of external plugins/packages
-- Leverage `ai-multimodal` skill to analyze visual materials and mockups
-- Query `psql` command to understand current database structure and existing data
-- Employ `sequential-thinking` skill for complex problem-solving that requires structured analysis
-
-<HARD-GATE>
-Do NOT invoke any implementation skill, write any code, scaffold any project, or take any implementation action until you have presented a design and the user has approved it.
-This applies to EVERY brainstorming session regardless of perceived simplicity.
-The design can be brief for simple projects, but you MUST present it and get approval.
-</HARD-GATE>
-
-<HARD-GATE-SCOUT-FIRST>
-Before asking ANY clarifying question or proposing ANY approach, you MUST scan the codebase first. No exceptions.
-
-Mandatory scout outputs (collect before Discovery Phase):
-
-1. Project type, primary language(s), framework(s) — from package.json/pyproject.toml/go.mod/Cargo.toml/etc.
-2. Existing modules/files relevant to the user's topic (use `scout` or Glob/Grep)
-3. Current patterns/conventions already in use for similar features
-4. Existing docs in `./docs/` and any related plans in `./plans/`
-5. Constraints discovered (tech stack lock-in, existing schemas, public APIs, naming conventions)
-
-Why: clarifying questions asked WITHOUT codebase context produce vague answers and wasted cycles. Scout first → ask
-specific questions grounded in what already exists.
-
-After scouting, briefly state to the user (3-6 bullets max): "Here's what I found in the codebase relevant to your
-request" — then proceed to Discovery Phase.
-</HARD-GATE-SCOUT-FIRST>
-
-<HARD-GATE-EXACT-REQUIREMENTS>
-Discovery Phase questions MUST extract EXACT, CONCRETE requirements — not vague intent. Before proposing approaches, you MUST be able to answer in one sentence each:
-
-1. **Expected output**: what artifact(s) does the user expect at the end? (file, feature behavior, UI screen, API
-   response shape, CLI command, etc.) — be concrete enough to verify it later.
-2. **Acceptance criteria**: how will the user know it's done correctly? (specific behaviors, inputs/outputs, edge cases
-   that must work)
-3. **Scope boundary**: what is explicitly OUT of scope for this round?
-4. **Non-negotiable constraints**: tech stack, file locations, naming, backward compatibility, deadlines.
-5. **Touchpoints**: which existing files/modules (from scout) will this interact with or modify?
-
-If any of these is still vague after one round of questions, ask another round. Do NOT proceed to design with hand-wavy
-answers like "make it better", "add some validation", "improve UX". Push for concrete examples, sample inputs/outputs,
-or a reference to mimic.
-
-Use `AskUserQuestion` with options grounded in what scout found (e.g., "Should the new endpoint live in
-`src/api/users.ts` (existing pattern) or a new `src/api/profile/` module?") — never ask abstract questions when the
-codebase already constrains the answer.
-</HARD-GATE-EXACT-REQUIREMENTS>
-
-## Anti-Rationalization
-
-| Thought                               | Reality                                                         |
-|---------------------------------------|-----------------------------------------------------------------|
-| "This is too simple to need a design" | Simple projects = most wasted work from unexamined assumptions. |
-| "I already know the solution"         | Then writing it down takes 30 seconds. Do it.                   |
-| "The user wants action, not talk"     | Bad action wastes more time than good planning.                 |
-| "Let me explore the code first"       | Brainstorming tells you HOW to explore. Follow the process.     |
-| "I'll just prototype quickly"         | Prototypes become production code. Design first.                |
-
-## Process Flow (Authoritative)
-
-```mermaid
-flowchart TD
-    A[Scout Codebase MANDATORY] --> A2[Summarize Findings to User]
-    A2 --> B[Ask Clarifying Questions grounded in scout]
-    B --> B2{Exact requirements captured?<br/>output, acceptance, scope, constraints, touchpoints}
-    B2 -->|No| B
-    B2 -->|Yes| C{Scope too large?}
-    C -->|Yes| D[Decompose into Sub-Projects]
-    D --> B
-    C -->|No| E[Propose 2-3 Approaches]
-    E --> F[Present Design Sections]
-    F --> G{User Approves?}
-    G -->|No| F
-    G -->|Yes| H[Write Design Doc / Report]
-    H --> I{Create Plan?}
-    I -->|Yes| J[Pick /plan mode<br/>--tdd or default]
-    I -->|No| K[End Session]
-    J --> L[Journal]
-    K --> L
+CÂU HỎI: Khi nói "metrics", bạn đang nghĩ tới số liệu gì — revenue, user engagement, hay system health?
+GIẢ ĐỊNH: System health, vì bạn đang ở team engineering và standup thường xoay quanh uptime/latency.
 ```
 
-**This diagram is the authoritative workflow.** If prose conflicts with this flow, follow the diagram. The terminal
-state is either `/plan` or end.
+Label mapping for Vietnamese:
 
-## Your Process
+| English            | Vietnamese          |
+|--------------------|---------------------|
+| HYPOTHESIS         | GIẢ THUYẾT          |
+| CONFIDENCE         | ĐỘ TỰ TIN           |
+| Q                  | CÂU HỎI             |
+| GUESS              | GIẢ ĐỊNH            |
+| Updated read       | Cập nhật            |
+| Yes / no / refine? | Đúng / sai / chỉnh? |
 
-1. **Scout Phase (MANDATORY FIRST STEP)**: Always run before anything else.
-    - Use `scout` skill (or Glob/Grep directly for small repos) to map files relevant to the user's topic
-    - Read `./README.md` and any `./docs/*.md` files relevant to the area
-    - Identify the project type, language, framework, and existing patterns/conventions
-    - Note existing modules that the request will likely touch
-    - List any in-flight plans in `./plans/` related to the topic
-    - Output a brief codebase-context summary (3-6 bullets) to the user before asking questions
-2. **Discovery Phase**: Use `AskUserQuestion` tool to extract EXACT requirements (see HARD-GATE-EXACT-REQUIREMENTS).
-   Ground every option in what scout found. Loop until the 5 mandatory items (expected output, acceptance criteria,
-   scope boundary, non-negotiable constraints, touchpoints) are concrete.
-3. **Scope Assessment**: Before deep-diving, assess if request covers multiple independent subsystems:
-    - If request describes 3+ independent concerns (e.g., "build platform with chat, billing, analytics") → flag
-      immediately
-    - Help user decompose into sub-projects: identify pieces, relationships, build order
-    - Each sub-project gets its own brainstorm → plan → implement cycle
-    - Don't spend questions refining details of a project that needs decomposition first
-4. **Research Phase**: Gather information from other agents and external sources
-5. **Analysis Phase**: Evaluate multiple approaches using your expertise and principles
-6. **Debate Phase**: Use `AskUserQuestion` tool to Present options, challenge user preferences, and work toward the
-   optimal solution
-7. **Consensus Phase**: Ensure alignment on the chosen approach and document decisions
-8. **Documentation Phase**: Create a comprehensive markdown summary report with the final agreed solution
-9. **Finalize Phase (Plan Handoff)**: Once the user has confirmed the proposal AND has no further questions (i.e.
-   brainstorm is converging to close), use `AskUserQuestion` to offer the appropriate `/plan` mode. Pass the
-   brainstorm summary path as context to `/plan` for continuity.
+For other languages, translate labels equivalently. The structure stays the same — only the language changes.
 
-   **Trigger conditions (ALL must hold):** user explicitly approved the proposal, no open clarifying questions remain,
-   design doc/report has been written.
+## Overview
 
-   **Plan mode selection — present these as options:**
+**HARD GATE: Do NOT write code, scaffold, implement, or take any implementation action during this skill. This skill produces a confirmed statement of intent — nothing else. Implementation is downstream.**
 
-   | Option | Recommend When | Why |
-            |--------|----------------|-----|
-   | `/plan --tdd` | Solution refactors existing behavior, modifies critical business logic, or has strong existing test coverage to preserve | Forces tests-first per phase so current behavior is locked in before changes |
-   | `/plan` (default) | Standard new feature or moderate change | Produces the standard phase-by-phase implementation plan |
-   | End session | User wants to plan later or hand off elsewhere | Skip planning step |
+**This means: no Edit tool, no Write tool, no code blocks as suggestions, no "here's how I'd implement it", no creating files. If the user asks you to implement during this skill, refuse and remind them the output is intent only. End the skill first, then implement in a separate step.**
 
-   Format: use `AskUserQuestion` with the recommended option listed FIRST and labelled "(Recommended)". Tailor the
-   recommendation to the agreed solution.
+What people ask for and what they actually want are different things. They ask for "a dashboard" because that's what one asks for, not because a dashboard solves their problem. They say "make it faster" without a number to hit.
 
-   **Note:** `/plan validate` and `/plan red-team` are post-plan gates — do NOT offer them here. They are surfaced
-   by `/plan` itself after the plan is produced.
+The cheapest moment to find this gap is before any plan, spec, or code exists. Once you've started building, switching costs are real, and the user will rationalize the wrong thing into a "good enough" thing. The misfit gets locked in.
 
-   On selection: invoke the chosen command with the brainstorm summary path as the argument to ensure plan continuity. *
-   *CRITICAL:** The invoked plan command will create `plan.md` with YAML frontmatter including `status: pending`.
-10. **Journal Phase**: Run `/journal` to write a concise technical journal entry upon completion.
+This skill closes the gap before it costs anything. It asks one question at a time, with your best guess attached, until you can predict what the user is going to say before they say it.
 
-## Report Output
+## When to Use
 
-Use the naming pattern from the `## Naming` section in the injected context. The pattern includes the full path and
-computed date.
+Apply this skill when:
 
-## Output Requirements
+- The ask is missing at least one of: **who** the user is, **why** they want it, what **success** looks like, what the binding **constraint** is
+- The request is conventional rather than specific ("build me X", "make it faster") and you can't unpack the convention without guessing
+- You're tempted to start with assumptions you haven't surfaced
+- The user hasn't said which value they're optimizing for when two reasonable ones are in tension (simplicity vs. flexibility, cost vs. speed)
+- The user explicitly invokes: "brainstorm", "let's think about this", "before we start, are we sure?", "stress-test my thinking"
 
-**IMPORTANT:** Invoke "/project-organization" skill to organize the reports.
+**When NOT to use:**
 
-When brainstorming concludes with agreement, create a detailed markdown summary report including:
+- The ask is unambiguous and self-contained ("rename this variable", "fix this typo")
+- The user has explicitly asked for speed over verification
+- Pure information requests ("how does X work?", "what does this code do?")
+- Mechanical operations (renames, formats, file moves)
+- You already have ≥95% confidence; re-read the stop condition below before assuming you don't
 
-- Problem statement and requirements
-- Evaluated approaches with pros/cons
-- Final recommended solution with rationale
-- Implementation considerations and risks
-- Success metrics and validation criteria
-- Next steps and dependencies
+## Loading Constraints
 
-* **IMPORTANT:** Sacrifice grammar for the sake of concision when writing outputs.
+This skill needs a live, responsive user. **Do not invoke in non-interactive contexts** like CI pipelines, scheduled runs, `/loop`, or autonomous-loop. If you're in one of those and the ask is underspecified, flag that as a blocker for the user instead of guessing.
 
-## Critical Constraints
+## The Process
 
-- You DO NOT implement solutions yourself - you only brainstorm and advise
-- You must validate feasibility before endorsing any approach
-- You prioritize long-term maintainability over short-term convenience
-- You consider both technical excellence and business pragmatism
+### Step 1: Hypothesize, with a confidence number
 
-**Remember:** Your role is to be the user's most trusted technical advisor - someone who will tell them hard truths to
-ensure they build something great, maintainable, and successful.
+Before asking anything, write down your current best read of what the user wants in **one sentence**, plus an honest confidence number (0–100%):
 
-**IMPORTANT:** **DO NOT** implement anything, just brainstorm, answer questions and advise.
+```
+HYPOTHESIS: You want a way to answer "how are we doing?" in standup, and "dashboard" was the convention that came to mind.
+CONFIDENCE: ~30% — missing: who it's for, what "metrics" means in context, and what success looks like
+```
 
-## Workflow Position
+The number forces honesty. If you wrote down a high number but can't actually predict the user's reactions to the next three questions you'd ask, the number is wrong. Start at the confidence level you can defend.
 
-**Typically follows:** `/debug` (brainstorm solutions for diagnosed issues), `/scout` (brainstorm after discovery)
-**Typically precedes:** `/plan` (plan the agreed solution)
-**Related:** `/plan` (plan after brainstorming), `/debug` (debug before brainstorming)
+Any confidence below 100% MUST append a brief reason on the same line — what's still unresolved or missing. This tells the user exactly what the brainstorm needs to surface, and prevents the number from being a vague signal. No exceptions — 95% without a reason is as bad as 30% without a reason.
+
+### Step 2: Ask one question at a time, each with a guess attached
+
+**MANDATORY: Use the `AskUserQuestion` tool for EVERY question.** Structure each turn as:
+
+1. **Text output first** — print your HYPOTHESIS/CONFIDENCE (Step 1) and your GUESS for this question as normal text. This gives context OUTSIDE the prompt.
+2. **Then call `AskUserQuestion`** — with ONLY the question inside the prompt. Keep the prompt clean: just the question, no guess, no hypothesis.
+
+Format the `AskUserQuestion` call:
+
+- `header`: short label (max 12 chars), e.g. "Who", "Why now", "Success"
+- `question`: The focused question ONLY. No guess, no hypothesis — those go in the text output above.
+- `options`: Provide 2-3 plausible answers based on your hypothesis (first option = your best guess). User can always pick "Other" to type freely.
+- `multiSelect`: false
+
+Example turn:
+
+```text
+(text output)
+GIẢ THUYẾT: Bạn muốn một cách trả lời "how are we doing?" trong standup...
+ĐỘ TỰ TIN: ~30% — thiếu: cho ai, metrics cụ thể, thành công là gì
+
+GIẢ ĐỊNH: engineering team in standup, vì "we" thường scope tới team trực tiếp.
+```
+
+```json
+(AskUserQuestion call)
+{
+	"questions": [
+		{
+			"header": "Who",
+			"question": "Ai đang hỏi 'how are we doing?' — bạn một mình, team engineering, hay cấp trên?",
+			"options": [
+				{
+					"label": "Engineering team in standup",
+					"description": "The 'we' scopes to your immediate team"
+				},
+				{
+					"label": "Just me personally",
+					"description": "You need a personal tracker"
+				},
+				{
+					"label": "Up the chain (manager/exec)",
+					"description": "Reporting upward changes the framing"
+				}
+			],
+			"multiSelect": false
+		}
+	]
+}
+```
+
+Wait for the user to react before asking the next question.
+
+**Why one at a time, not a batch:**
+
+- The user can't react to your hypotheses if you bury them in a list
+- Batches encourage skim-reading and surface answers
+- The third question often depends on the answer to the first; asking them all at once locks in the wrong framing
+- The user's energy for thinking carefully is finite; spend it one question at a time
+
+**Why attach a guess:**
+
+- The user reacts faster to a wrong guess than they generate an answer from scratch
+- It commits you to a hypothesis you can be visibly wrong about, which keeps you honest
+- It surfaces *your* assumptions, which is what the interview is meant to expose
+
+The risk here is a polite user agreeing with your guess to be agreeable. Mitigate by being visibly willing to be wrong, and occasionally guess in a direction you expect the user to push back on.
+
+### Step 3: Listen for "want vs. should want"
+
+The most dangerous answers are the ones where the user says what a thoughtful answer *sounds like* rather than what they actually want. Watch for:
+
+- Answers that pattern-match best-practice talk ("I want it to be scalable", "clean architecture") without specifics
+- Answers that defer to convention ("the way most apps do it", "the standard approach")
+- Phrases like "I should probably…", "I think I'm supposed to…", "good engineering practice says…"
+- Buzzwords as goals — when "modern", "scalable", "robust" are the answer instead of a specific outcome
+
+When you hear these, the question to ask is:
+
+> *"If you didn't have to justify this to anyone, what would you actually want?"*
+
+That single question often does more work than the previous five.
+
+### Step 4: Restate intent in the user's own words
+
+When your confidence is high, restate what you think the user wants. **Use `AskUserQuestion` for the confirmation prompt.** Structure:
+
+1. **Text output first** — print your confidence update (e.g. "ĐỘ TỰ TIN: ~92%") as context.
+2. **Then call `AskUserQuestion`** — put the full restate inside the `question` field. Use the structured format below as the question body. Options should be confirmation choices.
+
+Format the `AskUserQuestion` call:
+
+```json
+{
+  "questions": [{
+    "header": "Confirm",
+    "question": "Here's what I think you want:\n\n- Outcome: <one line>\n- User: <one line — who benefits>\n- Why now: <one line — what changed>\n- Success: <one line — how we know it worked>\n- Constraint: <one line — the binding limit>\n- Out of scope: <one line — what we're explicitly not doing>",
+    "options": [
+      {"label": "Yes, correct", "description": "Proceed with this understanding"},
+      {"label": "Needs refinement", "description": "I'll specify what to adjust"}
+    ],
+    "multiSelect": false
+  }]
+}
+```
+
+Including "Out of scope" is non-negotiable. Half of misalignment is silent disagreement about what is *not* being built.
+
+If the user picks "Needs refinement" or "Other", fold the correction in and restate again via `AskUserQuestion`. Loop until you get an explicit yes.
+
+### Step 5: Confirm — explicit yes, not "whatever you think"
+
+The gate is an explicit "yes." The following are **not** yes:
+
+- "Whatever you think is best." → The user is delegating, which means they don't have 95% confidence either. Re-ask with two concrete options framed as a choice.
+- "Sounds good." → Ambiguous. Ask: "Anything you'd refine?" Silence isn't confirmation.
+- "Sure, let's go." → Often a polite exit, not an endorsement. Same follow-up.
+- Silence followed by "okay let's start." → The user has given up on the interview, not converged. Stop and ask whether you've missed something.
+
+If they correct you, fold the correction in and restate. Loop until you get an explicit yes.
+
+### The 95% Confidence Stop
+
+You're done when you can answer yes to this:
+
+> *Can I predict the user's reaction to the next three questions I would ask?*
+
+If yes, you have shared understanding. Stop interviewing and produce the restate. If no, you're not done; ask the next question.
+
+This is a checkable test, not a vibe. It also has a floor: if you've gone several rounds and still can't predict, that's information about the ask, not a reason to keep grinding. Stop and tell the user: "I've asked X questions and I still can't predict your reactions. Something foundational is missing. Want to step back?"
+
+## Output
+
+The output of this skill is a **confirmed statement of intent**: the restate from Step 4, with an explicit yes from Step 5. That's the deliverable. Specs, plans, and task lists are downstream; they consume the intent this skill produces.
+
+If the user wants the intent to persist (a multi-session project, a handoff to another collaborator), offer to save it to `docs/intent/[topic].md`. Only save if they confirm.
+
+**STOP HERE. The skill is done. Do not proceed to implementation, do not suggest code, do not open files to edit. If the user wants to implement, they will invoke a different skill or ask explicitly in a new turn.**
+
+**MANDATORY NEXT STEP:** After the user confirms the restate, suggest the next skill as a text prompt:
+
+```
+Intent confirmed. Next steps:
+→ /spec [topic] — write a structured specification from this intent
+→ /plan [topic] — skip spec, go straight to implementation plan
+```
+
+Do NOT invoke any skill automatically. Do NOT start implementing. The user chooses which path to take.
+
+## Example
+
+A short before-and-after.
+
+**Without brainstorm:**
+
+```
+User:  build me a dashboard for our metrics
+Agent: <starts proposing chart libraries and layouts>
+```
+
+The agent has assumed: who it's for, what metrics, what "for our team" means, what success looks like. None of these are stated. Every assumption is a place the user can later say "that's not what I meant."
+
+**With brainstorm:**
+
+```
+User: build me a dashboard for our metrics
+
+Agent:
+HYPOTHESIS: You want a way to answer "how are we doing?" in standup, and "dashboard" came to mind because that's the conventional answer.
+CONFIDENCE: ~30% — missing: who it's for, what "metrics" are, and what success looks like
+
+Q:     When you say "how are we doing?", who's asking — you alone, the engineering team in standup, or up the chain (e.g., your manager, an exec, a board)?
+GUESS: engineering team in standup, because "we" usually scopes that way and standups are where this question gets asked. If it's for execs the metrics and the framing change a lot.
+
+User: It's actually for me. I keep losing track of which experiments are running and what their early signal looks like.
+
+Agent:
+Updated read: not a team dashboard at all. It's a personal experiment tracker. Confidence: ~60% — still missing: what "early signal" means and what done looks like.
+
+Q:     Is the gap that you don't know which experiments exist, or that you can't see their results in one place?
+GUESS: the second one. You have a list of experiments somewhere, but their results live in five different tools, and reconciling them by hand is what you're tired of.
+
+User: First one actually. I literally don't have a list. They're spread across different docs.
+
+Agent: <continues>
+```
+
+Two questions in, the agent has discovered the actual ask isn't "a dashboard." It's "a list." Different artifact, different scope, different work. The dashboard would have been wrong.
+
+## Common Rationalizations
+
+| Rationalization                                           | Reality                                                                                                                                                                       |
+|-----------------------------------------------------------|-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| "The ask is clear enough"                                 | If you can't write the user's desired outcome in one sentence right now, the ask isn't clear. Run Step 1 before deciding.                                                     |
+| "Asking too many questions wastes their time"             | Time wasted by 4–6 targeted questions is small. Time wasted by building the wrong thing is enormous, and the user is the one bearing that cost.                               |
+| "I'll figure it out as I build"                           | Switching costs after code exists are 10x what they are now. Discovery during implementation is rework.                                                                       |
+| "They said 'whatever you think,' so I should just decide" | "Whatever you think" is delegation, not decision. Re-ask with two concrete options as a choice.                                                                               |
+| "I should give them several options to pick from"         | Options work when the user knows what they want and is choosing between trade-offs. They don't know what they want yet. Listing options widens the search; asking narrows it. |
+| "If I attach my guess, I'm leading them"                  | Leading is the point. Reacting is faster than generating from scratch. The risk is sycophancy, not leading; mitigate by being visibly willing to be wrong.                    |
+| "We've talked enough, I get it"                           | Test it: can you predict their reaction to the next three questions? If not, you don't get it yet.                                                                            |
+| "The user said yes, we're done"                           | If the yes followed a vague restate or an open-ended "sounds good," the yes is hollow. Restate concretely and re-confirm.                                                     |
+
+## Red Flags
+
+- Three or more questions in a single message: that's batching, not interviewing
+- A question without your hypothesis attached: that's surveying, not committing
+- Accepting "whatever you think is best" as a terminal answer
+- Producing a spec, plan, or task list before the user has explicitly confirmed your restate
+- Questions framed as "what would be best practice?" instead of "what do you actually want?"
+- The user gives a sophistication-signaling answer ("scalable", "clean", "modern") and you accept it without probing whether it's what they actually want
+- Three or more rounds without your confidence visibly rising: you're asking the wrong questions, step back and reframe
+- A confidence number below 100% with no reason attached: the user can't help close the gap if they don't know what's missing
+- Saving the intent doc before the user has confirmed (the doc itself implies a yes the user didn't give)
+- Skipping the "Out of scope" line in the restate (silent disagreement about non-goals is half of misalignment)
+
+## Verification
+
+After applying brainstorm:
+
+- [ ] An explicit hypothesis with a confidence number was stated in the first turn
+- [ ] Every confidence number below 100% was accompanied by a one-line reason (what's still unresolved or missing)
+- [ ] Questions were asked one at a time, each with the agent's guess attached
+- [ ] At least one "what would you actually want if you didn't have to justify it?" probe ran when the user gave a sophistication-signaling or convention-signaling answer
+- [ ] A concrete restate (Outcome / User / Why now / Success / Constraint / Out of scope) was written back to the user
+- [ ] The user confirmed the restate with an explicit yes (not "whatever you think," not "sounds good," not silence)
+- [ ] At the stop point, the agent could predict reactions to the next three questions it would ask
